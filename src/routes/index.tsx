@@ -12,7 +12,8 @@ interface AgentPattern {
   bpm: number
   description: string
   tracks: Record<string, boolean[]>
-  notes?: string[]
+  rating?: number
+  taughtAt?: string
 }
 
 function Studio() {
@@ -30,6 +31,8 @@ function Studio() {
   const [playing, setPlaying] = useState(false)
   const [currentStep, setCurrentStep] = useState(0)
   const [audioReady, setAudioReady] = useState(false)
+  const [rating, setRating] = useState(0)
+  const [taught, setTaught] = useState<AgentPattern[]>([])
 
   const kick = useRef<Tone.MembraneSynth | null>(null)
   const snare = useRef<Tone.NoiseSynth | null>(null)
@@ -61,20 +64,20 @@ function Studio() {
   const applyAgentPattern = (p: AgentPattern) => {
     setPattern(p)
     Tone.getTransport().bpm.value = p.bpm
+    setRating(0)
   }
 
-  // Simulated agent generation (replace with real agent / Suno-like call)
   const generateFromPrompt = () => {
     const bpm = prompt.includes('fast') || prompt.includes('128') ? 128 : prompt.includes('slow') ? 90 : 110
-    const kick = Array(STEPS).fill(false).map((_, i) => i % 4 === 0 || (bpm > 120 && i % 8 === 4))
-    const snare = Array(STEPS).fill(false).map((_, i) => i % 8 === 4)
-    const hihat = Array(STEPS).fill(false).map((_, i) => i % 2 === 0)
-    const bass = Array(STEPS).fill(false).map((_, i) => i % 4 === 0 || i % 4 === 2)
+    const kickP = Array(STEPS).fill(false).map((_, i) => i % 4 === 0 || (bpm > 120 && i % 8 === 4))
+    const snareP = Array(STEPS).fill(false).map((_, i) => i % 8 === 4)
+    const hihatP = Array(STEPS).fill(false).map((_, i) => i % 2 === 0)
+    const bassP = Array(STEPS).fill(false).map((_, i) => i % 4 === 0 || i % 4 === 2)
 
     applyAgentPattern({
       bpm,
       description: prompt,
-      tracks: { kick, snare, hihat, bass },
+      tracks: { kick: kickP, snare: snareP, hihat: hihatP, bass: bassP },
     })
   }
 
@@ -100,19 +103,35 @@ function Studio() {
     }
   }
 
-  const exportForAgent = () => {
-    const blob = new Blob([JSON.stringify(pattern, null, 2)], { type: 'application/json' })
+  const teachPattern = () => {
+    if (rating === 0) return
+    const taughtPattern: AgentPattern = {
+      ...pattern,
+      rating,
+      taughtAt: new Date().toISOString(),
+    }
+    setTaught(prev => [...prev, taughtPattern])
+    alert(`Taught! Rating ${rating}/5 saved. Export training data for neural engine / ANE.`) 
+  }
+
+  const exportTrainingData = () => {
+    const data = {
+      source: 'rhythmic-foundation-agent-studio',
+      purpose: 'Teach neural engine and Apple Neural Engine (Core ML) music pattern generation',
+      samples: taught,
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'agent-pattern.json'
+    a.download = 'neural-engine-training.json'
     a.click()
   }
 
   return (
     <div className="studio">
       <div className="card">
-        <h2>Suno-style Prompt → Agent Pattern</h2>
+        <h2>Suno-style Prompt → Agent + Neural Pattern</h2>
         <textarea
           className="prompt-box"
           value={prompt}
@@ -122,7 +141,6 @@ function Studio() {
         <div className="transport" style={{ marginTop: '0.75rem' }}>
           <button onClick={generateFromPrompt}>Generate Pattern</button>
           <button onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</button>
-          <button className="secondary" onClick={exportForAgent}>Export for Agent</button>
           <span>BPM: {pattern.bpm}</span>
         </div>
       </div>
@@ -146,8 +164,30 @@ function Studio() {
         </div>
       ))}
 
-      <div className="card" style={{ fontSize: '0.85rem', opacity: 0.8 }}>
-        Agent-native: the pattern JSON can be written or read by Grok Bots. Agents can fill `tracks`, set `bpm`, and describe the piece. Humans can edit the grid or re-prompt.
+      <div className="card">
+        <h3>Teach the Neural Engine</h3>
+        <p style={{ margin: '0.5rem 0 1rem', fontSize: '0.9rem' }}>Rate this pattern. High ratings teach the engine (and can train ANE/Core ML models) what good rhythmic foundations look like.</p>
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '1rem' }}>
+          {[1,2,3,4,5].map(n => (
+            <button
+              key={n}
+              className={rating === n ? '' : 'secondary'}
+              onClick={() => setRating(n)}
+            >
+              {n}
+            </button>
+          ))}
+          <span>Rating: {rating || 'none'}</span>
+        </div>
+        <div className="transport">
+          <button onClick={teachPattern} disabled={!rating}>Teach this Pattern</button>
+          <button className="secondary" onClick={exportTrainingData} disabled={taught.length === 0}>
+            Export Training Data ({taught.length})
+          </button>
+        </div>
+        <p style={{ marginTop: '0.75rem', fontSize: '0.8rem', opacity: 0.7 }}>
+          Training data can be used to fine-tune agents, or converted for Apple Neural Engine via Core ML / MLX.
+        </p>
       </div>
     </div>
   )

@@ -1,30 +1,21 @@
-# Agent-Native Music Studio
+# Agent-Native Music Studio + Neural Engine Teaching
 
-Suno-inspired browser music studio where **humans and agents** (Grok Bots) can create music.
+Suno-inspired browser music studio where **humans, agents, and neural engines** create and learn music.
 
-## Concept
-- Text prompt → structured musical pattern (like Suno, but agent-controllable)
-- 16-step multi-track sequencer (kick, snare, hi-hat, bass)
-- Tone.js playback
-- Export / import JSON that agents can read and write
+## Features
+- Text prompt → structured 16-step multi-track pattern
+- Tone.js playback (kick, snare, hi-hat, bass)
+- **Teach loop**: rate patterns 1–5 and save them
+- Export training data for neural engines and Apple Neural Engine (ANE / Core ML)
+- Agent-friendly JSON schema
 
-## Agent-native design
-Agents create music by producing this JSON:
+## Teach the engine
+1. Generate or edit a pattern
+2. Rate it
+3. Click "Teach this Pattern"
+4. Export training data
 
-```json
-{
-  "bpm": 128,
-  "description": "Dark cyberpunk drum groove with pulsing synth bass",
-  "tracks": {
-    "kick": [true, false, false, false, true, false, false, false, ...],
-    "snare": [...],
-    "hihat": [...],
-    "bass": [...]
-  }
-}
-```
-
-Grok Bots can be prompted to output this format, then the studio loads and plays it.
+High-rated examples become the teaching set for agents and future on-device models.
 
 ## Run
 ```bash
@@ -33,15 +24,9 @@ npm run dev
 ```
 
 ## Pages
-- `/` — Prompt + sequencer + play
-- `/agent` — Schema and bot instructions
+- `/` — Studio + teaching controls
+- `/agent` — Agent schema and bot instructions
 
-## Next steps for full agent creation
-- Real AI generation endpoint (or Grok Bot routine that writes patterns)
-- More tracks / instruments
-- Piano roll + MIDI export
-- Sample packs
-- Collaborative agent sessions
-- Full song structure (intro/verse/drop)
+See `NEURAL-ENGINE.md` for ANE / Core ML notes.
 
-Baseline inspired by Suno’s prompt-to-music workflow, rebuilt so agents are first-class creators.
+Baseline inspired by Suno, rebuilt so agents and neural engines are first-class and can be taught.

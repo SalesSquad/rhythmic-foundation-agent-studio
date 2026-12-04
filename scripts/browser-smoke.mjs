@@ -9,7 +9,7 @@ const profile=await mkdtemp(join(tmpdir(),'rhythmic-browser-'))
 const dist=resolve('dist')
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm'}
 const server=createServer(async(req,res)=>{
-  try{const p=new URL(req.url,'http://localhost').pathname;let f=resolve(dist,'.'+p);if(!f.startsWith(dist+'/')&&f!==dist)throw Error('path');if(p==='/'||p==='/agent')f=join(dist,'index.html');const b=await readFile(f);res.writeHead(200,{'Content-Type':mime[extname(f)]||'application/octet-stream'});res.end(b)}catch{res.writeHead(404);res.end()}
+  try{const p=new URL(req.url,'http://localhost').pathname;let f=resolve(dist,'.'+p);if(!f.startsWith(dist+'/')&&f!==dist)throw Error('path');if(p==='/'||p==='/agent'||p==='/arrangement')f=join(dist,'index.html');const b=await readFile(f);res.writeHead(200,{'Content-Type':mime[extname(f)]||'application/octet-stream'});res.end(b)}catch{res.writeHead(404);res.end()}
 })
 await new Promise(r=>server.listen(0,'127.0.0.1',r))
 const url='http://127.0.0.1:'+server.address().port
@@ -44,4 +44,25 @@ try{
  await until(()=>evaluate("document.querySelector('[role=status]')?.textContent.includes('Invalid')"))
  assert.equal(await evaluate("document.querySelectorAll('.step').length"),128)
  console.log('PASS: Chrome WebAssembly boot, generate 32 steps, teach, reload persistence, invalid import rejection')
+ await send('Page.navigate',{url:url+'/arrangement'})
+ await until(()=>evaluate("document.querySelector('[role=status]')?.textContent==='Composition engine ready'"))
+ await evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Compose song').click()")
+ const initial=await until(()=>evaluate("JSON.parse(localStorage.getItem('rhythmic-song-v1'))"))
+ assert.equal(initial.sections.length,6);assert.equal(initial.sections.reduce((n,s)=>n+s.bars,0),20)
+ await evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Chorus · 4 bars').click()")
+ await evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Regenerate selected section').click()")
+ const edited=await until(()=>evaluate("(()=>{const s=JSON.parse(localStorage.getItem('rhythmic-song-v1'));return s.revision===1?s:null})()"))
+ assert.deepEqual(edited.sections.filter(s=>s.id!=='s3'),initial.sections.filter(s=>s.id!=='s3'))
+ assert.equal(edited.sections[2].revision,1)
+ await evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Move earlier').click()")
+ const moved=await until(()=>evaluate("(()=>{const s=JSON.parse(localStorage.getItem('rhythmic-song-v1'));return s.revision===2?s:null})()"))
+ assert.equal(moved.sections[1].id,'s3')
+ await send('Page.reload')
+ await until(()=>evaluate("document.querySelector('[role=status]')?.textContent==='Composition engine ready'"))
+ assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('rhythmic-song-v1'))"),moved)
+ await evaluate("(()=>{const t=document.querySelector('[aria-label=\"Music IR JSON\"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,'{\"version\":99}');t.dispatchEvent(new Event('input',{bubbles:true}));return true})()")
+ await evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Import Music IR').click()")
+ await until(()=>evaluate("document.querySelector('[role=status]')?.textContent.includes('Invalid')"))
+ assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('rhythmic-song-v1'))"),moved)
+ console.log('PASS: Chrome arrangement generation, isolated section replacement, reorder, reload and invalid import')
 }finally{ws?.close();child.kill();server.close();await sleep(400);await rm(profile,{recursive:true,force:true})}

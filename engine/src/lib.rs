@@ -206,3 +206,5 @@ mod tests {
         assert_eq!(midi_byte(0), 256);
     }
 }
+
+pub mod composition;

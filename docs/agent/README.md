@@ -41,3 +41,7 @@ Verify local pattern choices and manual JSON export. Rating data in component st
 ## Studio V2
 
 The Rust/Wasm engine is `engine/src/lib.rs`; browser boundary is `src/engine.ts`. Build via `scripts/build-engine.sh`. Run `npm ci && npm test && npm run build`. See [Studio V2](../STUDIO-V2.md) for scope and device verification limits.
+
+## Studio V3
+
+Read [Studio V3](../STUDIO-V3.md). Composition Rust core: `engine/src/composition.rs`; Music IR and revision-guarded edit boundary: `src/composition.ts`; product route: `src/routes/arrangement.tsx`. Test with `npm test && npm run build && npm run test:browser`.

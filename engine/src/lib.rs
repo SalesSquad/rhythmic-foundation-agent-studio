@@ -208,3 +208,5 @@ mod tests {
 }
 
 pub mod composition;
+
+pub mod audio;

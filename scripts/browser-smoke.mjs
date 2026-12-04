@@ -65,4 +65,11 @@ try{
  await until(()=>evaluate("document.querySelector('[role=status]')?.textContent.includes('Invalid')"))
  assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('rhythmic-song-v1'))"),moved)
  console.log('PASS: Chrome arrangement generation, isolated section replacement, reorder, reload and invalid import')
+ await send('Page.setDownloadBehavior',{behavior:'allow',downloadPath:profile})
+ await evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Export WAV').click()")
+ await until(()=>evaluate("document.querySelector('[role=status]')?.textContent==='WAV rendered'"))
+ const wav=await until(async()=>{const b=await readFile(join(profile,'mix.wav'));return b.length>44?b:null})
+ assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(24),24000)
+ assert.equal(wav.readUInt32LE(40),960000*4)
+ console.log('PASS: actual Chrome Web Worker WAV rendering and download')
 }finally{ws?.close();child.kill();server.close();await sleep(400);await rm(profile,{recursive:true,force:true})}

@@ -38,3 +38,7 @@ See [architecture and verification](docs/STUDIO-V2.md). Install the Rust WebAsse
 ## Studio 3.0 — composition
 
 Open Arrangement for versioned Music IR, tonal composition, editable song sections, preview and six-track MIDI export. See [V3 architecture and verification](docs/STUDIO-V3.md).
+
+## Qualification and preference training
+
+See [audio, Axiom, Core ML and Linux qualification](docs/QUALIFICATION.md). Arrangement supports offline WAV and individual track export. Studio can export private rating features for the optional native Axiom trainer and import qualified weight JSON.

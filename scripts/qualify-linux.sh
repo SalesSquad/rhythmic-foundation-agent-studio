@@ -8,6 +8,17 @@ root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ] || { echo "Source identity mismatch or dirty checkout" >&2; exit 2; }
 case "$2" in /*) ;; *) echo "Absolute private output path required" >&2; exit 2;; esac
+browser_candidate=${CHROME_BIN:-}
+case "$browser_candidate" in
+ /*|*/*) ;;
+ "") ;;
+ *) browser_candidate=$(command -v -- "$browser_candidate") || browser_candidate= ;;
+esac
+if [ ! -f "$browser_candidate" ] || [ ! -x "$browser_candidate" ]; then
+ echo "Full V4 qualification requires an executable CHROME_BIN" >&2
+ exit 2
+fi
+export CHROME_BIN="$browser_candidate"
 umask 077
 mkdir "$2"
 out=$(CDPATH= cd -- "$2" && pwd)
@@ -32,6 +43,6 @@ run wasm-tests npm test
 run build npm run build
 run native-pcm-benchmark cargo run --manifest-path engine/Cargo.toml --release --locked --offline --example benchmark_production -- "$out/native-pcm.wav"
 run wasm-pcm-benchmark node scripts/benchmark-production.mjs "$out/native-pcm.wav"
-if [ -n "${CHROME_BIN:-}" ]; then run browser npm run test:browser;else printf 'browser NOT_RUN: CHROME_BIN unavailable\n' >> "$out/status.txt";fi
+run browser npm run test:browser
 (cd "$out" && sha256sum identity.txt status.txt *.log native-pcm.wav > SHA256SUMS)
 cat "$out/status.txt"

@@ -1,3 +1,4 @@
+import {validateProductionBuffer,validateProductionPcm} from './pcm-contract.ts'
 import {flatten, type Song,loadComposition} from './composition.ts'
 export type TrackMix={gainDb:number;pan:number;cutoff:number;ratio:number;mute:boolean}
 export const defaultMix=():TrackMix[]=>Array.from({length:6},()=>({gainDb:0,pan:0,cutoff:22000,ratio:1,mute:false}))
@@ -19,10 +20,10 @@ export function renderProduction(engine:Awaited<ReturnType<typeof loadCompositio
  settings.forEach((s,t)=>{if(e.production_track(t,s.gainDb,s.pan,s.cutoff,s.ratio,Number(s.mute))!==1)throw Error('Mixer rejected')})
  for(const n of events)if(e.production_add(n.step,n.duration,n.track,n.note,n.velocity)!==1)throw Error('Production event rejected')
  const size=e.production_finish(),ptr=e.production_ptr()
- if(size<44||size>34560044||ptr<0||ptr+size>e.memory.buffer.byteLength)throw Error('Production render failed')
+ validateProductionBuffer(ptr,size,e.memory.buffer.byteLength)
  const bytes=new Uint8Array(new Uint8Array(e.memory.buffer,ptr,size))
  const [frames,peak,rms,dc,gain,clipped]=Array.from({length:6},(_,i)=>e.production_metric(i))
- if(![frames,peak,rms,dc,gain,clipped].every(Number.isFinite)||size!==44+frames*6)throw Error('Invalid production metrics')
+ validateProductionPcm(bytes,[frames,peak,rms,dc,gain,clipped])
  return {bytes,frames,peak,rms,dc,gain,clipped,sampleRate:48000,bits:24}
 }
 

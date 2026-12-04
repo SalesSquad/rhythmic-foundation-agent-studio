@@ -30,3 +30,7 @@ npm run dev
 See `NEURAL-ENGINE.md` for ANE / Core ML notes.
 
 Baseline inspired by Suno, rebuilt so agents and neural engines are first-class and can be taught.
+
+## Studio 2.0 development
+
+See [architecture and verification](docs/STUDIO-V2.md). Install the Rust WebAssembly target (`rustup target add wasm32-unknown-unknown`), use Node 22+, then `npm ci`, `npm test`, and `npm run build`. V2 adds deterministic Rust/Wasm generation, persistent local preference examples, validated agent JSON import/export, and MIDI export. It does not claim trained neural or ANE execution.

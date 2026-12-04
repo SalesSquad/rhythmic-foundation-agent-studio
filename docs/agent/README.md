@@ -37,3 +37,7 @@ Check prior issues, pull requests, source material and verified results before r
 - A lockfile and checked-in TypeScript project configuration were not found. Treat clean build and generated routing as unqualified until reproduced.
 
 Verify local pattern choices and manual JSON export. Rating data in component state is not persistent training, ANE execution or a live agent endpoint.
+
+## Studio V2
+
+The Rust/Wasm engine is `engine/src/lib.rs`; browser boundary is `src/engine.ts`. Build via `scripts/build-engine.sh`. Run `npm ci && npm test && npm run build`. See [Studio V2](../STUDIO-V2.md) for scope and device verification limits.

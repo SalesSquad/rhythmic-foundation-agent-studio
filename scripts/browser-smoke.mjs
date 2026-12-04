@@ -69,7 +69,7 @@ try{
  await evaluate("[...document.querySelectorAll('button')].find(x=>x.textContent==='Export WAV').click()")
  await until(()=>evaluate("document.querySelector('[role=status]')?.textContent==='WAV rendered'"))
  const wav=await until(async()=>{const b=await readFile(join(profile,'mix.wav'));return b.length>44?b:null})
- assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(24),24000)
- assert.equal(wav.readUInt32LE(40),960000*4)
+ assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt32LE(24),48000);assert.equal(wav.readUInt16LE(34),24)
+ assert.equal(wav.readUInt32LE(40),1920000*6);assert.ok(await evaluate("document.querySelector('[aria-label=\"Rendered audio audition\"]')?.src.startsWith('blob:')"))
  console.log('PASS: actual Chrome Web Worker WAV rendering and download')
 }finally{ws?.close();child.kill();server.close();await sleep(400);await rm(profile,{recursive:true,force:true})}

@@ -42,3 +42,7 @@ Open Arrangement for versioned Music IR, tonal composition, editable song sectio
 ## Qualification and preference training
 
 See [audio, Axiom, Core ML and Linux qualification](docs/QUALIFICATION.md). Arrangement supports offline WAV and individual track export. Studio can export private rating features for the optional native Axiom trainer and import qualified weight JSON.
+
+## Production V4 candidate
+
+See [adaptive production implementation and gates](docs/PRODUCTION-V4.md) for the 48 kHz mixer, coherent stems, preference ranking and workload-bound routing policy.

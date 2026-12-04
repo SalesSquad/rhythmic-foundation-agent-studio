@@ -2,7 +2,6 @@
 use crate::composition::{validate, Event};
 use std::cell::RefCell;
 pub const RATE: u32 = 24000;
-const MAX_FRAMES: usize = RATE as usize * 300;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Metrics {
     pub frames: usize,
@@ -12,20 +11,22 @@ pub struct Metrics {
     pub gain: f32,
     pub clipped: usize,
 }
-pub fn render(
+pub(crate) fn render_raw(
     bpm: u32,
     steps: u32,
     events: &[Event],
     stem: Option<u32>,
-) -> Option<(Vec<i16>, Metrics)> {
-    if !(40..=240).contains(&bpm) || !validate(events, steps) || stem.is_some_and(|s| s >= 6) {
+    rate: u32,
+) -> Option<Vec<f32>> {
+    if ![RATE,48000].contains(&rate) || !(40..=240).contains(&bpm) || !validate(events, steps) || stem.is_some_and(|s| s >= 6) {
         return None;
     }
-    let at = |s: u32| ((u64::from(s) * 60 * u64::from(RATE)) / (4 * u64::from(bpm))) as usize;
+    let at = |s: u32| ((u64::from(s) * 60 * u64::from(rate)) / (4 * u64::from(bpm))) as usize;
     let frames = at(steps);
-    if frames == 0 || frames > MAX_FRAMES {
+    if frames == 0 || frames > rate as usize * if rate == RATE { 300 } else { 120 } {
         return None;
     }
+    if rate == 48000 && events.iter().try_fold(0usize, |n,e| n.checked_add(at(e.step + e.duration) - at(e.step))).is_none_or(|n| n > 96_000_000) { return None; }
     let mut pcm = vec![0f32; frames * 2];
     for e in events.iter().filter(|e| stem.is_none_or(|s| s == e.track)) {
         let start = at(e.step);
@@ -43,10 +44,11 @@ pub fn render(
         let mut rng = 0x9e3779b9u32 ^ e.step.wrapping_mul(65537) ^ e.note.wrapping_mul(257);
         let mut prev = 0.0f32;
         for i in 0..len {
-            let t = i as f32 / RATE as f32;
+            let t = i as f32 / rate as f32;
             let phase = std::f32::consts::TAU * freq * t;
-            let attack = (i as f32 / (RATE as f32 * 0.004)).min(1.0);
-            let release = ((len - 1 - i) as f32 / (RATE as f32 * 0.012)).min(1.0);
+            let harmonic = |h: f32| if freq*h < rate as f32 * 0.5 { (phase*h).sin() } else { 0. };
+            let attack = (i as f32 / (rate as f32 * 0.004)).min(1.0);
+            let release = ((len - 1 - i) as f32 / (rate as f32 * 0.012)).min(1.0);
             let amp = match e.track {
                 0 => {
                     (std::f32::consts::TAU * (48. * t + 65. * 0.025 * (1. - (-t / 0.025).exp())))
@@ -67,9 +69,9 @@ pub fn render(
                         hp * 0.5 * (-t * 42.).exp()
                     }
                 }
-                3 => 0.8 * phase.sin() + 0.2 * (phase * 2.).sin(),
-                4 => 0.85 * phase.sin() + 0.15 * (phase * 2.).sin(),
-                _ => 0.75 * phase.sin() + 0.20 * (phase * 2.).sin() + 0.05 * (phase * 3.).sin(),
+                3 => 0.8 * harmonic(1.) + 0.2 * harmonic(2.),
+                4 => 0.85 * harmonic(1.) + 0.15 * harmonic(2.),
+                _ => 0.75 * harmonic(1.) + 0.20 * harmonic(2.) + 0.05 * harmonic(3.),
             } * attack
                 * release
                 * gain;
@@ -77,6 +79,11 @@ pub fn render(
             pcm[(start + i) * 2 + 1] += amp * right;
         }
     }
+    Some(pcm)
+}
+pub fn render(bpm:u32,steps:u32,events:&[Event],stem:Option<u32>)->Option<(Vec<i16>, Metrics)> {
+    let pcm=render_raw(bpm,steps,events,stem,RATE)?;
+    let frames=pcm.len()/2;
     let peak = pcm.iter().fold(0f32, |m, x| m.max(x.abs()));
     let scale = if peak > 0.90 { 0.90 / peak } else { 1. };
     let mut sq = 0f64;

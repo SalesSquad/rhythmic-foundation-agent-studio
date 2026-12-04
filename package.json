@@ -7,7 +7,7 @@
     "dev": "sh scripts/build-engine.sh && vite",
     "build": "sh scripts/build-engine.sh && vite build && tsc --noEmit",
     "preview": "vite preview",
-    "test": "cargo test --manifest-path engine/Cargo.toml --locked && sh scripts/build-engine.sh && node --test scripts/engine.test.mjs scripts/composition.test.mjs scripts/audio.test.mjs scripts/preferences.test.mjs",
+    "test": "cargo test --manifest-path engine/Cargo.toml --locked && sh scripts/build-engine.sh && node --test scripts/engine.test.mjs scripts/composition.test.mjs scripts/audio.test.mjs scripts/preferences.test.mjs scripts/production.test.mjs scripts/routing.test.mjs",
     "test:browser": "node scripts/browser-smoke.mjs"
   },
   "dependencies": {

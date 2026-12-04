@@ -45,3 +45,7 @@ The Rust/Wasm engine is `engine/src/lib.rs`; browser boundary is `src/engine.ts`
 ## Studio V3
 
 Read [Studio V3](../STUDIO-V3.md). Composition Rust core: `engine/src/composition.rs`; Music IR and revision-guarded edit boundary: `src/composition.ts`; product route: `src/routes/arrangement.tsx`. Test with `npm test && npm run build && npm run test:browser`.
+
+## Production V4 candidate
+
+Read [production scope](../PRODUCTION-V4.md); core `engine/src/production.rs`, browser boundary `src/production.ts`, worker `src/audio-worker.ts`, route policy `src/routing.ts`. Do not claim V4 acceptance from V3 evidence.

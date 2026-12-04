@@ -21,9 +21,11 @@ export function score(m:PreferenceModel,features:number[]):number{
  if(features.length!==6||features.some(x=>!Number.isFinite(x)||x<0||x>1))throw Error('Invalid feature vector')
  return features.reduce((n,x,i)=>n+x*m.weights[i],0)
 }
-export function choose<T>(model:PreferenceModel,candidates:T[],features:(x:T)=>number[]):T{
+export function rankCandidates<T>(model:PreferenceModel,candidates:T[],features:(x:T)=>number[]):{selected:T;index:number;score:number;baselineScore:number}{
  if(candidates.length<1||candidates.length>16)throw Error('Invalid candidate count')
- let best=candidates[0],value=score(model,features(best))
- for(const c of candidates.slice(1)){const v=score(model,features(c));if(v>value){best=c;value=v}}
- return best
+ let best=candidates[0],value=score(model,features(best)),index=0;const baselineScore=value
+ for(const [i,c] of candidates.slice(1).entries()){const v=score(model,features(c));if(v>value){best=c;value=v;index=i+1}}
+ return {selected:best,index,score:value,baselineScore}
 }
+
+export function choose<T>(model:PreferenceModel,candidates:T[],features:(x:T)=>number[]):T{return rankCandidates(model,candidates,features).selected}

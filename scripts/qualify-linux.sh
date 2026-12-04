@@ -30,6 +30,8 @@ run npm-install npm ci --offline --ignore-scripts --no-audit --no-fund
 export CARGO_NET_OFFLINE=true
 run wasm-tests npm test
 run build npm run build
+run native-pcm-benchmark cargo run --manifest-path engine/Cargo.toml --release --locked --offline --example benchmark_production -- "$out/native-pcm.wav"
+run wasm-pcm-benchmark node scripts/benchmark-production.mjs "$out/native-pcm.wav"
 if [ -n "${CHROME_BIN:-}" ]; then run browser npm run test:browser;else printf 'browser NOT_RUN: CHROME_BIN unavailable\n' >> "$out/status.txt";fi
-(cd "$out" && sha256sum identity.txt status.txt *.log > SHA256SUMS)
+(cd "$out" && sha256sum identity.txt status.txt *.log native-pcm.wav > SHA256SUMS)
 cat "$out/status.txt"

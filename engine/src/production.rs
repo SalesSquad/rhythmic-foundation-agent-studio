@@ -68,10 +68,21 @@ thread_local!{static REQ:RefCell<Option<Request>>=const{RefCell::new(None)};stat
 #[no_mangle]pub extern "C" fn production_add(step:u32,duration:u32,track:u32,note:u32,velocity:u32)->u32{
  REQ.with(|r|{let mut r=r.borrow_mut();let e=Event{step,duration,track,note,velocity};if let Some(req)=r.as_mut(){if req.events.len()<8192&&validate(&[e],req.steps){req.events.push(e);return 1}}*r=None;0})
 }
-#[no_mangle]pub extern "C" fn production_finish()->u32{
- let result=REQ.with(|r|r.borrow_mut().take().and_then(|r|render(r.bpm,r.steps,&r.events,r.settings,r.stem)));
+fn finish(range:Option<(u32,u32)>)->u32{
+ OUTPUT.with(|v|v.borrow_mut().clear());MEAS.with(|v|*v.borrow_mut()=None);
+ let result=REQ.with(|r|r.borrow_mut().take().and_then(|r|{
+  let frames=u64::from(r.steps)*60*u64::from(RATE)/(4*u64::from(r.bpm));
+  if range.is_some_and(|(start,end)|start>=end||u64::from(end)>frames){return None}
+  let (bytes,m)=render(r.bpm,r.steps,&r.events,r.settings,r.stem)?;
+  if let Some((start,end))=range{
+   let (bytes,q)=crate::pcm_range::select_range(&bytes,start as usize,end as usize)?;
+   Some((bytes,Metrics{frames:q.frames,peak:q.peak,rms:q.rms,dc:q.dc,gain:m.gain,clipped:q.clipped}))
+  }else{Some((bytes,m))}
+ }));
  if let Some((bytes,m))=result{MEAS.with(|v|*v.borrow_mut()=Some(m));OUTPUT.with(|v|{let mut v=v.borrow_mut();*v=bytes;v.len() as u32})}else{0}
 }
+#[no_mangle]pub extern "C" fn production_finish()->u32{finish(None)}
+#[no_mangle]pub extern "C" fn production_finish_range(start:u32,end:u32)->u32{finish(Some((start,end)))}
 #[no_mangle]pub extern "C" fn production_ptr()->*const u8{OUTPUT.with(|v|v.borrow().as_ptr())}
 #[no_mangle]pub extern "C" fn production_metric(index:u32)->f32{
  MEAS.with(|v|v.borrow().map(|m|match index{0=>m.frames as f32,1=>m.peak,2=>m.rms,3=>m.dc,4=>m.gain,5=>m.clipped as f32,_=>f32::NAN}).unwrap_or(f32::NAN))
@@ -88,6 +99,17 @@ thread_local!{static REQ:RefCell<Option<Request>>=const{RefCell::new(None)};stat
   assert_eq!(u32::from_le_bytes(mix[24..28].try_into().unwrap()),48000);assert_eq!(u16::from_le_bytes(mix[34..36].try_into().unwrap()),24);
   for (_,s) in &stems{assert_eq!(s.gain,metrics.gain);assert_eq!(s.clipped,0);assert!(s.peak<=0.891)}
   for i in (44..mix.len()).step_by(3){let sum=stems.iter().map(|(b,_)|sample(&b[i..i+3])).sum::<i32>();assert!((sum-sample(&mix[i..i+3])).abs()<=5);}
+ }
+ #[test]fn range_ffi_preserves_bytes_and_clears_failed_result(){
+  let e=Event{step:0,duration:16,track:5,note:69,velocity:100};
+  let (full,metrics)=render(120,16,&[e],[TrackMix::default();6],None).unwrap();
+  assert_eq!(production_begin(120,16,6),1);assert_eq!(production_add(e.step,e.duration,e.track,e.note,e.velocity),1);
+  assert_eq!(production_finish_range(123,456),44+333*6);
+  OUTPUT.with(|v|assert_eq!(&v.borrow()[44..],&full[44+123*6..44+456*6]));
+  assert_eq!(production_metric(0),333.);assert_eq!(production_metric(4),metrics.gain);
+  assert_eq!(production_finish_range(123,456),0);assert!(production_metric(0).is_nan());OUTPUT.with(|v|assert!(v.borrow().is_empty()));
+  assert_eq!(production_begin(120,16,6),1);assert_eq!(production_finish_range(5,5),0);assert!(production_metric(0).is_nan());
+  assert_eq!(production_finish(),0);
  }
  #[test]fn invalid_settings_and_mute(){
   let mut m=[TrackMix::default();6];m[0].gain_db=f32::NAN;assert!(render(120,16,&[],m,None).is_none());

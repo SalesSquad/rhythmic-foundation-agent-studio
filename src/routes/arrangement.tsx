@@ -1,6 +1,6 @@
 import {readModel,rankCandidates,songFeatures} from '../preferences'
 import type {AudioResult} from '../audio'
-import {readMix,validateMix,type TrackMix} from '../production'
+import {readMix,validateMix,sectionRange,type TrackMix} from '../production'
 type RenderResult=AudioResult&{sampleRate:number;bits:number;route:string;routeReason:string;elapsedMs:number}
 import {createFileRoute} from '@tanstack/react-router'
 import {useEffect,useRef,useState} from 'react'
@@ -37,18 +37,20 @@ function Arrangement(){
    setPlaying(true);setStatus('Preview scheduled');timer.current=setTimeout(()=>{if(token===generation.current)stop()},(steps*unit+.15)*1000)
   }catch(e){stop();setStatus(String(e))}
  }
- function renderWav(){
+ function renderWav(selectedOnly=false){
   if(!song||rendering)return
+  if(selectedOnly&&quality!=='production')throw Error('Range export requires production quality')
+  const range=selectedOnly?sectionRange(song,selected):undefined
   clearRender();const w=new Worker(new URL('../audio-worker.ts',import.meta.url),{type:'module'});worker.current=w;setRendering(true);setStatus('Rendering PCM…')
   const done=()=>{w.terminate();if(worker.current===w){worker.current=undefined;setRendering(false)}}
   w.onerror=()=>{if(worker.current===w)setStatus('Audio worker failed');done()}
   w.onmessage=(ev:MessageEvent<{ok:boolean;result?:RenderResult;error?:string}>)=>{
    if(worker.current!==w)return
-   if(ev.data.ok&&ev.data.result){const {bytes,...m}=ev.data.result;setMetrics(m);const blob=new Blob([Uint8Array.from(bytes).buffer],{type:'audio/wav'});currentUrl.current=URL.createObjectURL(blob);setRenderUrl(currentUrl.current);download(stem===6?'mix.wav':trackNames[stem]+'.wav',blob);setStatus('WAV rendered')}
+   if(ev.data.ok&&ev.data.result){const {bytes,...m}=ev.data.result;setMetrics(m);const blob=new Blob([Uint8Array.from(bytes).buffer],{type:'audio/wav'});currentUrl.current=URL.createObjectURL(blob);setRenderUrl(currentUrl.current);download((stem===6?'mix':trackNames[stem])+(selectedOnly?'-'+selected:'')+'.wav',blob);setStatus('WAV rendered')}
    else setStatus(ev.data.error??'Audio render failed')
    done()
   }
-  w.postMessage({song,stem,quality,mix:validateMix(mix)})
+  w.postMessage({song,stem,quality,mix:validateMix(mix),range})
  }
  const section=song?.sections.find(s=>s.id===selected)
  return <main className="studio"><section className="card"><h2>Composition & Arrangement</h2><p role="status">{status}</p><p>Deterministic tonal composition, editable sections and six-track Music IR.</p><div className="transport">
@@ -62,7 +64,7 @@ function Arrangement(){
  {song&&<><section className="card"><h3>{song.title} · {keys[song.root]} {song.minor?'minor':'major'} · {song.bpm} BPM</h3><p>{song.sections.reduce((n,s)=>n+s.bars,0)} bars · revision {song.revision} · {song.sections.reduce((n,s)=>n+s.events.length,0)} notes</p>
  <div className="transport">{song.sections.map(s=><button key={s.id} aria-pressed={s.id===selected} className={s.id===selected?'':'secondary'} onClick={()=>setSelected(s.id)}>{kinds[s.kind]} · {s.bars} bars</button>)}</div>
  <div className="transport" style={{marginTop:12}}><button onClick={preview}>{playing?'Stop sketch':'Preview sketch'}</button><button disabled={!engine} onClick={()=>action(()=>{if(engine)download('arrangement.mid',new Blob([Uint8Array.from(exportSong(engine,song)).buffer],{type:'audio/midi'}))})}>Export multitrack MIDI</button><button onClick={()=>download('music-ir.json',new Blob([JSON.stringify(song,null,2)],{type:'application/json'}))}>Export Music IR</button></div>
- <div className="transport" style={{marginTop:12}}><label>Quality <select value={quality} disabled={rendering} onChange={e=>{clearRender();setQuality(e.target.value as 'production'|'preview')}}><option value="production">48 kHz / 24-bit</option><option value="preview">24 kHz / 16-bit preview</option></select></label><label>Render <select value={stem} disabled={rendering} onChange={e=>{clearRender();setStem(Number(e.target.value))}}><option value={6}>Stereo mix</option>{trackNames.map((n,i)=><option key={n} value={i}>{n} stem</option>)}</select></label><button disabled={rendering} onClick={renderWav}>{rendering?'Rendering…':'Export WAV'}</button>{rendering&&<button onClick={()=>{worker.current?.terminate();worker.current=undefined;setRendering(false);setStatus('Render cancelled')}}>Cancel render</button>}</div>
+ <div className="transport" style={{marginTop:12}}><label>Quality <select value={quality} disabled={rendering} onChange={e=>{clearRender();setQuality(e.target.value as 'production'|'preview')}}><option value="production">48 kHz / 24-bit</option><option value="preview">24 kHz / 16-bit preview</option></select></label><label>Render <select value={stem} disabled={rendering} onChange={e=>{clearRender();setStem(Number(e.target.value))}}><option value={6}>Stereo mix</option>{trackNames.map((n,i)=><option key={n} value={i}>{n} stem</option>)}</select></label><button disabled={rendering} onClick={()=>action(()=>renderWav())}>{rendering?'Rendering…':'Export WAV'}</button>{quality==='production'&&<button disabled={rendering||!section} onClick={()=>action(()=>renderWav(true))}>Export selected section WAV</button>}{rendering&&<button onClick={()=>{worker.current?.terminate();worker.current=undefined;setRendering(false);setStatus('Render cancelled')}}>Cancel render</button>}</div>
  {quality==='production'&&<section aria-label="Production mixer"><h3>Production mixer</h3>{mix.map((m,i)=><div className="transport" key={i}><strong>{trackNames[i]}</strong>{(['gainDb','pan','cutoff','ratio'] as const).map((field,j)=><label key={field}>{field} <input aria-label={trackNames[i]+' '+field} type="number" disabled={rendering} min={[-60,-1,100,1][j]} max={[12,1,22000,8][j]} step={[1,0.1,100,0.5][j]} value={m[field]} onChange={e=>action(()=>{const n=Number(e.target.value);const next=validateMix(mix.map((v,k)=>k===i?{...v,[field]:n}:v));clearRender();setMix(next)})}/></label>)}<label><input type="checkbox" disabled={rendering} checked={m.mute} onChange={e=>{clearRender();setMix(mix.map((v,k)=>k===i?{...v,mute:e.target.checked}:v))}}/> Mute</label></div>)}</section>}{metrics&&<p>PCM: {(metrics.frames/metrics.sampleRate).toFixed(2)} s · {metrics.sampleRate} Hz / {metrics.bits} bit · peak {metrics.peak.toFixed(3)} · RMS {metrics.rms.toFixed(3)} · clipped {metrics.clipped} · {metrics.route} · {(metrics.elapsedMs/1000).toFixed(2)} s render · {metrics.routeReason}</p>}{renderUrl&&<audio controls src={renderUrl} aria-label="Rendered audio audition"/>}
  </section>{section&&<section className="card"><h3>{kinds[section.kind]} · section revision {section.revision}</h3>
  <button disabled={!engine} onClick={()=>action(()=>{if(engine){apply(replaceSection(engine,song,section.id,song.revision,(section.seed+1)>>>0,section.kind,section.bars));setStatus('Selected section regenerated')}})}>Regenerate selected section</button>

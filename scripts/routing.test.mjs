@@ -12,3 +12,14 @@ test('only admitted, matching, fresh measured routes with material gain',()=>{
  assert.equal(selectRoute(req,['wasm-cpu','metal'],[e('wasm-cpu',100),e('metal',1),e('metal',500)]).route,'wasm-cpu')
  assert.throws(()=>selectRoute(req,['metal'],[e('metal',1)]))
 })
+test('duplicate evidence stays disqualified; invalid duplicates do not poison a route',()=>{
+ const available=['wasm-cpu','metal','ane']
+ const cpu=e('wasm-cpu',100), metal=e('metal',10), ane=e('ane',20)
+ assert.equal(selectRoute(req,available,[cpu,metal,metal,metal,ane]).route,'ane')
+ assert.equal(selectRoute(req,available,[cpu,metal,{...metal,calls:1},ane]).route,'metal')
+ assert.equal(selectRoute(req,available,[cpu,cpu,metal]).route,'wasm-cpu')
+ assert.equal(selectRoute(req,available,[cpu,e('metal',10),e('ane',10)]).route,'ane')
+ assert.equal(selectRoute(req,available,[cpu,e('metal',85)]).route,'wasm-cpu')
+ const duplicates=Array.from({length:25000},()=>metal)
+ assert.equal(selectRoute(req,available,[cpu,...duplicates,ane]).route,'ane')
+})

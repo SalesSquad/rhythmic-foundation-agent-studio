@@ -37,3 +37,15 @@ Check prior issues, pull requests, source material and verified results before r
 - A lockfile and checked-in TypeScript project configuration were not found. Treat clean build and generated routing as unqualified until reproduced.
 
 Verify local pattern choices and manual JSON export. Rating data in component state is not persistent training, ANE execution or a live agent endpoint.
+
+## Studio V2
+
+The Rust/Wasm engine is `engine/src/lib.rs`; browser boundary is `src/engine.ts`. Build via `scripts/build-engine.sh`. Run `npm ci && npm test && npm run build`. See [Studio V2](../STUDIO-V2.md) for scope and device verification limits.
+
+## Studio V3
+
+Read [Studio V3](../STUDIO-V3.md). Composition Rust core: `engine/src/composition.rs`; Music IR and revision-guarded edit boundary: `src/composition.ts`; product route: `src/routes/arrangement.tsx`. Test with `npm test && npm run build && npm run test:browser`.
+
+## Production V4 candidate
+
+Read [production scope](../PRODUCTION-V4.md); core `engine/src/production.rs`, browser boundary `src/production.ts`, worker `src/audio-worker.ts`, route policy `src/routing.ts`. Do not claim V4 acceptance from V3 evidence.

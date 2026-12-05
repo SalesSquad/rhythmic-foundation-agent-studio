@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-04",
+  "candidate": "a47a0e6d7bb0d5a4312b6c99eadd09fe68b67a40",
+  "scope": "isolated session Linux, routing only",
+  "node": "22.16.0",
+  "blobIdentities": {
+    "src/routing.ts": "49d1ab640858ec95224420e03cc72ce0ac1de06c",
+    "scripts/routing.test.mjs": "d3ca87df3c6120561cf094bd3c7d5f3ca652143b"
+  },
+  "checks": {
+    "nodeRoutingTest": "PASS 1 test",
+    "strictRoutingTypecheck": "PASS",
+    "rustProduction": "NOT_RUN",
+    "wasmProduction": "NOT_RUN",
+    "browser": "NOT_RUN",
+    "upcloud": "NOT_RUN"
+  },
+  "testStdoutSha256": "466187353ff03fe2fd00f3ce5cd4afc6e1a869a535c83f3cc309e203b6ff4686",
+  "blockers": [
+    "Rust toolchain absent from isolated session",
+    "original Forge storage governor refused preparation",
+    "no owner-admitted alternate cloud route verified"
+  ],
+  "macWrites": false,
+  "macBuilds": false
+}

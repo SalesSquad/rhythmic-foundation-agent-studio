@@ -30,3 +30,19 @@ npm run dev
 See `NEURAL-ENGINE.md` for ANE / Core ML notes.
 
 Baseline inspired by Suno, rebuilt so agents and neural engines are first-class and can be taught.
+
+## Studio 2.0 development
+
+See [architecture and verification](docs/STUDIO-V2.md). Install the Rust WebAssembly target (`rustup target add wasm32-unknown-unknown`), use Node 22+, then `npm ci`, `npm test`, and `npm run build`. V2 adds deterministic Rust/Wasm generation, persistent local preference examples, validated agent JSON import/export, and MIDI export. It does not claim trained neural or ANE execution.
+
+## Studio 3.0 — composition
+
+Open Arrangement for versioned Music IR, tonal composition, editable song sections, preview and six-track MIDI export. See [V3 architecture and verification](docs/STUDIO-V3.md).
+
+## Qualification and preference training
+
+See [audio, Axiom, Core ML and Linux qualification](docs/QUALIFICATION.md). Arrangement supports offline WAV and individual track export. Studio can export private rating features for the optional native Axiom trainer and import qualified weight JSON.
+
+## Production V4 candidate
+
+See [adaptive production implementation and gates](docs/PRODUCTION-V4.md) for the 48 kHz mixer, coherent stems, preference ranking and workload-bound routing policy.

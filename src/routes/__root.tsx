@@ -7,7 +7,7 @@ export const Route = createRootRoute({
         <strong>Agent Music Studio</strong>
         <nav>
           <Link to="/" style={{ marginRight: '1rem' }}>Studio</Link>
-          <Link to="/agent">Agent API</Link>
+          <Link to="/arrangement" style={{ marginRight: "1rem" }}>Arrangement</Link><Link to="/agent">Agent API</Link>
         </nav>
       </header>
       <Outlet />

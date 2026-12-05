@@ -50,3 +50,7 @@ The web studio collects the high-quality labeled data. A companion Swift/macOS o
 - Native Core ML wrapper for true ANE inference.
 
 The teaching loop is the foundation for making the studio smarter over time — both for cloud agents and on-device neural engines.
+
+## V2 implementation boundary
+
+Rated examples now persist locally and can bias deterministic variations when enabled. This is a preference heuristic; no Core ML model is compiled or executed. Exported v2 samples wrap the versioned pattern, rating and timestamp.

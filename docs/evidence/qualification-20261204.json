@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "bits": 16,
+    "channels": 2,
+    "clipped": 0,
+    "dc": 0.0002237111475551501,
+    "durationSeconds": 40,
+    "frames": 960000,
+    "peak": 0.5020905137062073,
+    "rms": 0.0728209838271141,
+    "sampleRate": 24000
+  },
+  "axiom": {
+    "backend": "axiom-cpu",
+    "baselineMse": 0.012061552568684375,
+    "features": "rhythm-density-v1",
+    "fixture": true,
+    "source": "514ab7baf9ab95c7e910c33c90512f93252d0291",
+    "testMse": 4.423209096771075e-08,
+    "trainRows": 20,
+    "validationMse": 4.658887640118792e-08,
+    "version": 1,
+    "weights": [
+      0.09989116,
+      0.3496209,
+      0.14984852,
+      0.10031446,
+      0.1500951,
+      0.050272312
+    ]
+  },
+  "base": "ae828be19b46a5b88bbc92d976e017df4db9667b",
+  "cloud": {
+    "gate": "critical_native_or_maintenance_only",
+    "reason": "original Forge wrapper refused portable local preparation; no owner-admitted alternate route verified",
+    "status": "NOT_RUN"
+  },
+  "coreml": {
+    "fixture": true,
+    "modelSha256": "fa6d6086eea19fb5dba76ff25ca5229ca739cecb71ecc97916eb469b3118a4a7",
+    "routes": {
+      "CPU_AND_NE": {
+        "calls": 128,
+        "maxAbsError": 0.0004015080456669651,
+        "medianMs": 0.250875,
+        "p95Ms": 0.404834,
+        "plan": [
+          {
+            "preferred": "<MLNeuralEngineComputeDevice>",
+            "supported": [
+              "<MLCPUComputeDevice>",
+              "<MLGPUComputeDevice> Apple M5 Pro",
+              "<MLNeuralEngineComputeDevice>"
+            ]
+          }
+        ]
+      },
+      "CPU_ONLY": {
+        "calls": 128,
+        "maxAbsError": 5.8247044742998355e-08,
+        "medianMs": 0.047041,
+        "p95Ms": 0.125084,
+        "plan": [
+          {
+            "preferred": "<MLCPUComputeDevice>",
+            "supported": [
+              "<MLCPUComputeDevice>",
+              "<MLGPUComputeDevice> Apple M5 Pro",
+              "<MLNeuralEngineComputeDevice>"
+            ]
+          }
+        ]
+      }
+    },
+    "scope": "native Core ML prediction; CPU_AND_NE permits fallback; compute plan is anticipated placement, not a physical trace",
+    "weightsArtifactSha256": "43bca790da873960676afd5c3357b98b5cf941ee29b90ed8a88e2f9e8bd31714"
+  },
+  "date": "2026-12-04",
+  "scope": "synthetic fixture only; no personal ratings, physical audio acceptance, cloud CI or independent ANE trace"
+}

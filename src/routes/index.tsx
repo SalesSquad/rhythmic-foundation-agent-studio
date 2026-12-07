@@ -1,194 +1,70 @@
-import { createFileRoute } from '@tanstack/react-router'
-import React, { useEffect, useRef, useState } from 'react'
+import {readModel,validateModel,trainingTsv,choose,patternFeatures} from '../preferences'
+import {createFileRoute} from '@tanstack/react-router'
+import {useEffect,useRef,useState} from 'react'
 import * as Tone from 'tone'
-
-export const Route = createFileRoute('/')({
-  component: Studio,
-})
-
-const STEPS = 16
-
-interface AgentPattern {
-  bpm: number
-  description: string
-  tracks: Record<string, boolean[]>
-  rating?: number
-  taughtAt?: string
+import {tracks, type Pattern, type Sample, emptyPattern, validatePattern, loadEngine, generate, midiBytes, readSamples} from '../engine'
+export const Route=createFileRoute('/')({component:Studio})
+function download(name:string,data:Blob) {
+  const url=URL.createObjectURL(data); const a=document.createElement('a'); a.href=url; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
-
-function Studio() {
-  const [prompt, setPrompt] = useState('Dark cyberpunk drum groove with pulsing synth bass, 128 BPM, energetic but tense')
-  const [pattern, setPattern] = useState<AgentPattern>({
-    bpm: 128,
-    description: '',
-    tracks: {
-      kick: Array(STEPS).fill(false),
-      snare: Array(STEPS).fill(false),
-      hihat: Array(STEPS).fill(false),
-      bass: Array(STEPS).fill(false),
-    },
-  })
-  const [playing, setPlaying] = useState(false)
-  const [currentStep, setCurrentStep] = useState(0)
-  const [audioReady, setAudioReady] = useState(false)
-  const [rating, setRating] = useState(0)
-  const [taught, setTaught] = useState<AgentPattern[]>([])
-
-  const kick = useRef<Tone.MembraneSynth | null>(null)
-  const snare = useRef<Tone.NoiseSynth | null>(null)
-  const hat = useRef<Tone.MetalSynth | null>(null)
-  const bass = useRef<Tone.MonoSynth | null>(null)
-  const seq = useRef<Tone.Sequence | null>(null)
-
-  useEffect(() => {
-    kick.current = new Tone.MembraneSynth().toDestination()
-    snare.current = new Tone.NoiseSynth({ envelope: { attack: 0.001, decay: 0.18, sustain: 0 } }).toDestination()
-    hat.current = new Tone.MetalSynth({ envelope: { attack: 0.001, decay: 0.08 }, resonance: 4000 }).toDestination()
-    bass.current = new Tone.MonoSynth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.2, release: 0.3 } }).toDestination()
-    return () => {
-      seq.current?.dispose()
-      kick.current?.dispose()
-      snare.current?.dispose()
-      hat.current?.dispose()
-      bass.current?.dispose()
-    }
-  }, [])
-
-  const ensureAudio = async () => {
-    if (!audioReady) {
+function Studio(){
+  const [engine,setEngine]=useState<Awaited<ReturnType<typeof loadEngine>>>()
+  const [pattern,setPattern]=useState<Pattern>(()=>{try{return validatePattern(JSON.parse(localStorage.getItem('rhythmic-pattern-v2')??'null'))}catch{return emptyPattern()}})
+  const [samples,setSamples]=useState<Sample[]>(readSamples)
+  const [model,setModel]=useState(readModel),[modelJson,setModelJson]=useState('')
+  const [prompt,setPrompt]=useState('Dark cyberpunk groove, 128 BPM')
+  const [seed,setSeed]=useState(1),[steps,setSteps]=useState<16|32>(32)
+  const [learn,setLearn]=useState(true),[rating,setRating]=useState(0),[playing,setPlaying]=useState(false),[step,setStep]=useState(0)
+  const [status,setStatus]=useState('Loading Rust engine…'),[json,setJson]=useState('')
+  const [gain,setGain]=useState(-14)
+  const latest=useRef(pattern), busy=useRef(false), active=useRef(false)
+  const audio=useRef<{kick:Tone.MembraneSynth;snare:Tone.NoiseSynth;hat:Tone.MetalSynth;bass:Tone.MonoSynth;volume:Tone.Volume;seq?:Tone.Sequence<number>}>()
+  useEffect(()=>{let mounted=true;loadEngine().then(e=>{if(mounted){setEngine(e);setStatus('Rust engine ready')}}).catch(e=>{if(mounted)setStatus(String(e))});return()=>{mounted=false;active.current=false;const a=audio.current;if(a){a.seq?.dispose();Tone.getTransport().stop();a.kick.dispose();a.snare.dispose();a.hat.dispose();a.bass.dispose();a.volume.dispose();audio.current=undefined}}},[])
+  useEffect(()=>{latest.current=pattern; if(audio.current) Tone.getTransport().bpm.value=pattern.bpm;try{localStorage.setItem('rhythmic-pattern-v2',JSON.stringify(pattern))}catch{setStatus('Pattern storage unavailable')}},[pattern])
+  useEffect(()=>{if(audio.current)audio.current.volume.volume.value=gain},[gain])
+  function stop(){active.current=false;audio.current?.seq?.dispose();if(audio.current)audio.current.seq=undefined;Tone.getTransport().stop();Tone.getTransport().position=0;setPlaying(false);setStep(0)}
+  function apply(p:Pattern){if(playing && p.steps!==pattern.steps)stop();setPattern(p);setRating(0)}
+  async function toggle(){
+    if(!engine||busy.current)return
+    if(playing){stop();return}
+    busy.current=true
+    try{
       await Tone.start()
-      setAudioReady(true)
-    }
+      if(!audio.current){
+        const volume=new Tone.Volume(gain).toDestination()
+        audio.current={volume,kick:new Tone.MembraneSynth().connect(volume),snare:new Tone.NoiseSynth({envelope:{attack:0.001,decay:0.18,sustain:0}}).connect(volume),hat:new Tone.MetalSynth({envelope:{attack:0.001,decay:0.08},resonance:4000}).connect(volume),bass:new Tone.MonoSynth({oscillator:{type:'sawtooth'},envelope:{attack:0.01,decay:0.2,sustain:0.2,release:0.3}}).connect(volume)}
+      }
+      const a=audio.current;Tone.getTransport().bpm.value=latest.current.bpm;active.current=true
+      a.seq=new Tone.Sequence((time,i)=>{
+        const p=latest.current
+        Tone.getDraw().schedule(()=>{if(active.current)setStep(i)},time)
+        tracks.forEach((name,t)=>{if(!p.tracks[name][i])return;const v=engine.event_velocity(t,i,p.seed)/127;const note=Tone.Frequency(engine.event_note(t,i,p.seed),'midi').toNote()
+          if(t===0)a.kick.triggerAttackRelease(note,'16n',time,v)
+          if(t===1)a.snare.triggerAttackRelease('16n',time,v)
+          if(t===2)a.hat.triggerAttackRelease(note,'32n',time,v)
+          if(t===3)a.bass.triggerAttackRelease(note,'16n',time,v)
+        })
+      },Array.from({length:latest.current.steps},(_,i)=>i),'16n').start(0)
+      Tone.getTransport().start();setPlaying(true)
+    }catch(e){stop();setStatus(String(e))}finally{busy.current=false}
   }
-
-  const applyAgentPattern = (p: AgentPattern) => {
-    setPattern(p)
-    Tone.getTransport().bpm.value = p.bpm
-    setRating(0)
-  }
-
-  const generateFromPrompt = () => {
-    const bpm = prompt.includes('fast') || prompt.includes('128') ? 128 : prompt.includes('slow') ? 90 : 110
-    const kickP = Array(STEPS).fill(false).map((_, i) => i % 4 === 0 || (bpm > 120 && i % 8 === 4))
-    const snareP = Array(STEPS).fill(false).map((_, i) => i % 8 === 4)
-    const hihatP = Array(STEPS).fill(false).map((_, i) => i % 2 === 0)
-    const bassP = Array(STEPS).fill(false).map((_, i) => i % 4 === 0 || i % 4 === 2)
-
-    applyAgentPattern({
-      bpm,
-      description: prompt,
-      tracks: { kick: kickP, snare: snareP, hihat: hihatP, bass: bassP },
-    })
-  }
-
-  const togglePlay = async () => {
-    await ensureAudio()
-    if (playing) {
-      Tone.getTransport().stop()
-      seq.current?.stop()
-      setPlaying(false)
-    } else {
-      seq.current?.dispose()
-      seq.current = new Tone.Sequence((time, step) => {
-        setCurrentStep(step)
-        if (pattern.tracks.kick[step]) kick.current?.triggerAttackRelease('C1', '8n', time)
-        if (pattern.tracks.snare[step]) snare.current?.triggerAttackRelease('8n', time)
-        if (pattern.tracks.hihat[step]) hat.current?.triggerAttackRelease('16n', time)
-        if (pattern.tracks.bass[step]) bass.current?.triggerAttackRelease('C2', '8n', time)
-      }, [...Array(STEPS).keys()], '16n')
-
-      seq.current.start(0)
-      Tone.getTransport().start()
-      setPlaying(true)
-    }
-  }
-
-  const teachPattern = () => {
-    if (rating === 0) return
-    const taughtPattern: AgentPattern = {
-      ...pattern,
-      rating,
-      taughtAt: new Date().toISOString(),
-    }
-    setTaught(prev => [...prev, taughtPattern])
-    alert(`Taught! Rating ${rating}/5 saved. Export training data for neural engine / ANE.`) 
-  }
-
-  const exportTrainingData = () => {
-    const data = {
-      source: 'rhythmic-foundation-agent-studio',
-      purpose: 'Teach neural engine and Apple Neural Engine (Core ML) music pattern generation',
-      samples: taught,
-    }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'neural-engine-training.json'
-    a.click()
-  }
-
-  return (
-    <div className="studio">
-      <div className="card">
-        <h2>Suno-style Prompt → Agent + Neural Pattern</h2>
-        <textarea
-          className="prompt-box"
-          value={prompt}
-          onChange={e => setPrompt(e.target.value)}
-          placeholder="Describe the music you want…"
-        />
-        <div className="transport" style={{ marginTop: '0.75rem' }}>
-          <button onClick={generateFromPrompt}>Generate Pattern</button>
-          <button onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</button>
-          <span>BPM: {pattern.bpm}</span>
-        </div>
-      </div>
-
-      {Object.entries(pattern.tracks).map(([name, steps]) => (
-        <div key={name} className="card" style={{ display: 'grid', gridTemplateColumns: '80px 1fr', alignItems: 'center' }}>
-          <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>{name}</div>
-          <div className="grid" style={{ gridTemplateColumns: `repeat(${STEPS}, 1fr)` }}>
-            {steps.map((on, i) => (
-              <button
-                key={i}
-                className={`step ${on ? 'on' : ''} ${currentStep === i && playing ? 'current' : ''}`}
-                onClick={() => {
-                  const next = [...steps]
-                  next[i] = !next[i]
-                  setPattern(p => ({ ...p, tracks: { ...p.tracks, [name]: next } }))
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-
-      <div className="card">
-        <h3>Teach the Neural Engine</h3>
-        <p style={{ margin: '0.5rem 0 1rem', fontSize: '0.9rem' }}>Rate this pattern. High ratings teach the engine (and can train ANE/Core ML models) what good rhythmic foundations look like.</p>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '1rem' }}>
-          {[1,2,3,4,5].map(n => (
-            <button
-              key={n}
-              className={rating === n ? '' : 'secondary'}
-              onClick={() => setRating(n)}
-            >
-              {n}
-            </button>
-          ))}
-          <span>Rating: {rating || 'none'}</span>
-        </div>
-        <div className="transport">
-          <button onClick={teachPattern} disabled={!rating}>Teach this Pattern</button>
-          <button className="secondary" onClick={exportTrainingData} disabled={taught.length === 0}>
-            Export Training Data ({taught.length})
-          </button>
-        </div>
-        <p style={{ marginTop: '0.75rem', fontSize: '0.8rem', opacity: 0.7 }}>
-          Training data can be used to fine-tune agents, or converted for Apple Neural Engine via Core ML / MLX.
-        </p>
-      </div>
-    </div>
-  )
+  function save(){if(!rating)return;const next=[...samples,{pattern:validatePattern(pattern),rating,taughtAt:new Date().toISOString()}].slice(-200);try{localStorage.setItem('rhythmic-samples-v2',JSON.stringify(next));setSamples(next);setRating(0);setStatus('Teaching example saved locally')}catch{setStatus('Could not persist teaching example')}}
+  function run(variant=false){if(!engine)return;try{const next=variant?(seed+1)>>>0:seed;setSeed(next);const base=generate(engine,prompt,next,steps,samples,learn);const selected=learn&&model?choose(model,Array.from({length:8},(_,i)=>generate(engine,prompt,(next+i)>>>0,steps,samples,learn)),patternFeatures):base;apply(selected);setStatus(learn&&model?'Pattern ranked by imported Axiom-trained preference model':'Pattern generated by deterministic Rust engine')}catch(e){setStatus(String(e))}}
+  return <main className="studio"><div className="card"><h2>Rhythmic Foundation · Studio 2.0</h2><p role="status">{status}</p><textarea className="prompt-box" maxLength={2000} value={prompt} onChange={e=>setPrompt(e.target.value)} aria-label="Music prompt"/><div className="transport">
+    <label>Seed <input type="number" min={0} max={4294967295} value={seed} onChange={e=>setSeed(Number(e.target.value)>>>0)}/></label>
+    <label>Length <select value={steps} onChange={e=>setSteps(Number(e.target.value) as 16|32)}><option value={16}>1 bar</option><option value={32}>2 bars</option></select></label>
+    <label><input type="checkbox" checked={learn} onChange={e=>setLearn(e.target.checked)}/> Use rated examples</label>
+    <button disabled={!engine} onClick={()=>run()}>Generate</button><button disabled={!engine} onClick={()=>run(true)}>Variation</button>
+    <button disabled={!engine} onClick={toggle}>{playing?'Stop':'Play'}</button>
+    <label>BPM <input type="number" min={40} max={240} value={pattern.bpm} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=40&&n<=240)apply({...pattern,bpm:n})}}/></label>
+    <label>Volume <input type="range" min={-40} max={-8} value={gain} onChange={e=>setGain(Number(e.target.value))}/></label>
+  </div></div>
+  {tracks.map(name=><div key={name} className="card"><strong>{name}</strong><div className="grid" style={{gridTemplateColumns:'repeat(16,minmax(16px,1fr))'}}>{pattern.tracks[name].map((on,i)=><button key={i} aria-label={name+' step '+(i+1)} aria-pressed={on} className={'step '+(on?'on ':'')+(playing&&step===i?'current':'')} onClick={()=>{const next=[...pattern.tracks[name]];next[i]=!on;apply({...pattern,tracks:{...pattern.tracks,[name]:next}})}}/>)}</div></div>)}
+  <div className="card"><h3>Agent interchange</h3><textarea className="prompt-box" aria-label="Agent pattern JSON" value={json} onChange={e=>setJson(e.target.value)} placeholder="Paste agent pattern JSON (v1 or v2)"/><div className="transport">
+    <button onClick={()=>{try{if(json.length>100000)throw Error('Pattern JSON too large');apply(validatePattern(JSON.parse(json)));setStatus('Agent pattern imported')}catch(e){setStatus(String(e))}}}>Import pattern</button>
+    <button onClick={()=>download('pattern.json',new Blob([JSON.stringify(pattern,null,2)],{type:'application/json'}))}>Export JSON</button>
+    <button disabled={!engine} onClick={()=>{try{if(engine)download('pattern.mid',new Blob([Uint8Array.from(midiBytes(engine,pattern)).buffer],{type:'audio/midi'}))}catch(e){setStatus(String(e))}}}>Export MIDI</button>
+  </div></div>
+  <div className="card"><h3>Preference memory</h3><p>Local rated examples influence future variations. Export feature rows for native Axiom training; an optional imported model ranks eight candidates.</p><div className="transport">{[1,2,3,4,5].map(n=><button key={n} aria-pressed={rating===n} className={rating===n?'':'secondary'} onClick={()=>setRating(n)}>{n}</button>)}<button disabled={!rating} onClick={save}>Teach pattern</button><button disabled={!samples.length} onClick={()=>download('training-v2.json',new Blob([JSON.stringify({version:2,samples},null,2)],{type:'application/json'}))}>Export examples ({samples.length})</button><button disabled={samples.length<12} onClick={()=>download('rhythm-ratings.tsv',new Blob([trainingTsv(samples)],{type:'text/tab-separated-values'}))}>Export training features</button></div><textarea className="prompt-box" aria-label="Preference model JSON" value={modelJson} onChange={e=>setModelJson(e.target.value)} placeholder="Paste qualified model JSON from native trainer"/><div className="transport"><button onClick={()=>{try{if(modelJson.length>10000)throw Error('Model too large');const m=validateModel(JSON.parse(modelJson));localStorage.setItem('rhythmic-model-v1',JSON.stringify(m));setModel(m);setStatus('Preference model imported')}catch(e){setStatus(String(e))}}}>Import preference model</button><button disabled={!model} onClick={()=>{try{localStorage.removeItem('rhythmic-model-v1');setModel(undefined);setStatus('Preference model removed')}catch(e){setStatus(String(e))}}}>Remove model</button></div><p>{model?'Imported preference model active when rated examples enabled':'No trained model loaded'}</p></div>
+  </main>
 }

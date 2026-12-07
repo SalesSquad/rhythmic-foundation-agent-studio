@@ -212,3 +212,5 @@ pub mod composition;
 pub mod audio;
 
 pub mod production;
+
+pub mod pcm_range;

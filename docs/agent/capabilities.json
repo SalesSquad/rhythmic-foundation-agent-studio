@@ -25,9 +25,9 @@
     },
     {
       "id": "rhythmic-foundation-agent-studio.production-plan",
-      "summary": "Compute deterministic production-plan revisions with explicit sound balance and timing adjustments.",
+      "summary": "Render bounded local WAV outputs from deterministic arrangements and selected mix controls.",
       "module": "src/production.ts",
-      "operation": "Use the original local control compiler; external playback and delivery are separate.",
+      "operation": "Use the original Wasm producer and inspect its PCM output; no microphone, amplification, external delivery or audio-device claim.",
       "evidence": [
         "scripts/production.test.mjs"
       ],
@@ -36,9 +36,9 @@
     },
     {
       "id": "rhythmic-foundation-agent-studio.preference-replay",
-      "summary": "Store and restore bounded sound preferences for the local Studio.",
+      "summary": "Score local pattern variants from bounded preference features and validated weights.",
       "module": "src/preferences.ts",
-      "operation": "Use the portable preference code; no cross-device synchronization is asserted.",
+      "operation": "Use the existing local preference scorer with permitted inputs; no training or cross-device synchronization.",
       "evidence": [
         "scripts/preferences.test.mjs"
       ],

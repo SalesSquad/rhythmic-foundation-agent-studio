@@ -1,0 +1,49 @@
+{
+  "schema": "agents.capabilities/v1",
+  "capabilities": [
+    {
+      "id": "rhythmic-foundation-agent-studio.arrangement",
+      "summary": "Edit through the deterministic arrangement core with duration and section validation.",
+      "module": "src/composition.ts",
+      "operation": "Use the local composition engine and synthetic test inputs. No model training or provider call.",
+      "evidence": [
+        "scripts/composition.test.mjs"
+      ],
+      "accepts": [],
+      "produces": []
+    },
+    {
+      "id": "rhythmic-foundation-agent-studio.pcm-boundary",
+      "summary": "Validate PCM output across the in-browser worker and bounded render contract.",
+      "module": "src/pcm-contract.ts",
+      "operation": "Use the existing PCM verifier and exact portable fixtures; no audio device or model activation.",
+      "evidence": [
+        "scripts/pcm-contract.test.mjs"
+      ],
+      "accepts": [],
+      "produces": []
+    },
+    {
+      "id": "rhythmic-foundation-agent-studio.production-plan",
+      "summary": "Compute deterministic production-plan revisions with explicit sound balance and timing adjustments.",
+      "module": "src/production.ts",
+      "operation": "Use the original local control compiler; external playback and delivery are separate.",
+      "evidence": [
+        "scripts/production.test.mjs"
+      ],
+      "accepts": [],
+      "produces": []
+    },
+    {
+      "id": "rhythmic-foundation-agent-studio.preference-replay",
+      "summary": "Store and restore bounded sound preferences for the local Studio.",
+      "module": "src/preferences.ts",
+      "operation": "Use the portable preference code; no cross-device synchronization is asserted.",
+      "evidence": [
+        "scripts/preferences.test.mjs"
+      ],
+      "accepts": [],
+      "produces": []
+    }
+  ]
+}

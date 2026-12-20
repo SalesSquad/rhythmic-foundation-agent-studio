@@ -1,5 +1,6 @@
 {
   "name": "rhythmic-foundation-agent-studio",
+  "engines": { "node": ">=26" },
   "private": true,
   "version": "0.3.0",
   "type": "module",

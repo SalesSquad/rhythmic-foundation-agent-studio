@@ -5,7 +5,7 @@
       "id": "rhythmic-foundation-agent-studio.arrangement",
       "summary": "Edit through the deterministic arrangement core with duration and section validation.",
       "module": "src/composition.ts",
-      "operation": "Use the local composition engine and synthetic test inputs. No model training or provider call.",
+      "operation": "Use the local composition engine and synthetic test inputs. No model training or provider call. Command: node --experimental-strip-types --test scripts/composition.test.mjs.",
       "evidence": [
         "scripts/composition.test.mjs"
       ],
@@ -16,7 +16,7 @@
       "id": "rhythmic-foundation-agent-studio.pcm-boundary",
       "summary": "Validate PCM output across the in-browser worker and bounded render contract.",
       "module": "src/pcm-contract.ts",
-      "operation": "Use the existing PCM verifier and exact portable fixtures; no audio device or model activation.",
+      "operation": "Use the existing PCM verifier and exact portable fixtures; no audio device or model activation. Command: node --experimental-strip-types --test scripts/pcm-contract.test.mjs.",
       "evidence": [
         "scripts/pcm-contract.test.mjs"
       ],
@@ -27,7 +27,7 @@
       "id": "rhythmic-foundation-agent-studio.production-plan",
       "summary": "Render bounded local WAV outputs from deterministic arrangements and selected mix controls.",
       "module": "src/production.ts",
-      "operation": "Use the original Wasm producer and inspect its PCM output; no microphone, amplification, external delivery or audio-device claim.",
+      "operation": "Use the original Wasm producer and inspect its PCM output; no microphone, amplification, external delivery or audio-device claim. Command: node --experimental-strip-types --test scripts/production.test.mjs.",
       "evidence": [
         "scripts/production.test.mjs"
       ],
@@ -38,7 +38,7 @@
       "id": "rhythmic-foundation-agent-studio.preference-replay",
       "summary": "Score local pattern variants from bounded preference features and validated weights.",
       "module": "src/preferences.ts",
-      "operation": "Use the existing local preference scorer with permitted inputs; no training or cross-device synchronization.",
+      "operation": "Use the existing local preference scorer with permitted inputs; no training or cross-device synchronization. Command: node --experimental-strip-types --test scripts/preferences.test.mjs.",
       "evidence": [
         "scripts/preferences.test.mjs"
       ],

@@ -33,10 +33,9 @@ Check prior issues, pull requests, source material and verified results before r
 
 **Verification and limits**
 
-- The source declares `npm run dev` and `npm run build`.
-- A lockfile and checked-in TypeScript project configuration were not found. Treat clean build and generated routing as unqualified until reproduced.
+- Run the commands in [`AGENTS.md`](../../AGENTS.md#check).
 
-Verify local pattern choices and manual JSON export. Rating data in component state is not persistent training, ANE execution or a live agent endpoint.
+Ratings kept in the browser are not model training, ANE execution or a live agent endpoint.
 
 ## Studio V2
 
